@@ -2,10 +2,10 @@ package kata5;
 
 public class Main {
 
-    public static void main(String[] args) {
-        if (args.length != 4) {
+    public static void main(String[] args) throws Exception {
+        if (args.length != 5) {
             throw new IllegalArgumentException(
-                    "Expected: id host port consulUrl"
+                    "Expected: id host port consulUrl serviceName"
             );
         }
 
@@ -13,7 +13,10 @@ public class Main {
                 args[0],
                 args[1],
                 Integer.parseInt(args[2]),
-                args[3]
+                args[3],
+                args[4]
         );
+
+        webservice.start();
     }
 }
