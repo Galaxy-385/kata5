@@ -1,4 +1,4 @@
-package kata5;
+package software.ulpgc.kata5;
 
 public class Main {
 

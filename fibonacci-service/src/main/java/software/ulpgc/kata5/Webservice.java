@@ -1,4 +1,4 @@
-package kata5;
+package software.ulpgc.kata5;
 
 import com.google.gson.Gson;
 import io.javalin.Javalin;

@@ -1,4 +1,4 @@
-package kata5;
+package software.ulpgc.kata5;
 
 import java.io.IOException;
 import java.net.URI;
