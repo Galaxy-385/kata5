@@ -4,16 +4,16 @@
 
 This project implements a dynamic load-balancing system using **NGINX** and **Consul** for service discovery.
 
-The system exposes two independent Fibonacci services, each with two replicas. NGINX distributes incoming HTTP requests between the available replicas and automatically updates its upstream targets through Consul DNS SRV records.
+The system exposes two independent Fibonacci services, each with two replicas. NGINX distributes incoming HTTP requests between the available replicas and dynamically updates its upstream targets using Consul DNS SRV records.
 
-The main objective is to demonstrate dynamic service discovery, load balancing, and automatic handling of service failures and recoveries without restarting or reloading NGINX.
+The objective is to demonstrate service discovery, load balancing, health checks, and automatic handling of service failures and recoveries without restarting or reloading NGINX.
 
 ## Technologies
 
 | Technology | Version / Configuration |
 |---|---|
 | Java | 27 |
-| Maven | Project-based configuration |
+| Maven | Multi-module project |
 | Javalin | 7.2.4 |
 | Gson | 2.14.0 |
 | NGINX | 1.27.3 |
@@ -28,17 +28,22 @@ kata5/
 │   ├── src/
 │   │   └── main/
 │   │       └── java/
-│   │           └── kata5/
-│   │               └── Main.java
+│   │           └── software/
+│   │               └── ulpgc/
+│   │                   └── kata5/
+│   │                       └── client/
+│   │                           └── Main.java
 │   └── pom.xml
 │
 ├── fibonacci-service/
 │   ├── src/
 │   │   └── main/
 │   │       └── java/
-│   │           └── kata5/
-│   │               ├── Main.java
-│   │               └── Webservice.java
+│   │           └── software/
+│   │               └── ulpgc/
+│   │                   └── kata5/
+│   │                       ├── Main.java
+│   │                       └── Webservice.java
 │   └── pom.xml
 │
 ├── load-balancer/
@@ -52,11 +57,11 @@ kata5/
 
 ## Architecture
 
-The system consists of two independent Fibonacci services, each registered in Consul under a different service name.
+The system consists of two independent Fibonacci services. Each service has two replicas registered in Consul under a shared service name.
 
-Each service has two replicas:
+### Service instances
 
-| Replica | Service name | Port |
+| Replica | Consul service name | Port |
 |---|---|---:|
 | fibonacci-v1-1 | fibonacci_service_v1 | 8081 |
 | fibonacci-v1-2 | fibonacci_service_v1 | 8082 |
@@ -74,21 +79,20 @@ NGINX exposes two public endpoints:
 
 Both upstreams use Consul DNS SRV discovery to resolve their available service instances.
 
-NGINX uses dynamic upstream resolution with `resolver`, `zone`, `service` and `resolve`, allowing it to update its backend targets without configuration changes or reloads.
+The NGINX configuration uses `resolver`, `zone`, `service` and `resolve` to update backend targets dynamically, without modifying the configuration or reloading NGINX.
 
 ### Service registration and health checks
 
-Each Java replica registers itself with Consul using its own unique service ID.
+Each Java replica registers itself in Consul with:
 
-Every registered instance provides:
-
-- A unique replica identifier.
+- A unique service ID.
 - Its advertised address and listening port.
-- A health-check endpoint at `/health`.
-- An HTTP health check every 5 seconds.
+- An HTTP health-check endpoint at `/health`.
+- A health-check interval of 5 seconds.
+- A timeout of 2 seconds.
 - Automatic deregistration after remaining critical for 10 minutes.
 
-The replicas expose their identifiers through the `X-Node` HTTP response header.
+The services include the `X-Node` response header to identify the replica that handled each request.
 
 ## Network Ports
 
@@ -105,12 +109,12 @@ The replicas expose their identifiers through the `X-Node` HTTP response header.
 
 ### Prerequisites
 
-Make sure the following software is installed and available:
+Make sure the following software is installed:
 
 - JDK 27.
-- Maven support through IntelliJ IDEA or Maven CLI.
+- IntelliJ IDEA with Maven support, or Maven CLI.
 - Docker Desktop with Docker Compose.
-- WSL with Bash support on Windows.
+- WSL with Bash support when using the provided startup script on Windows.
 
 ### 1. Build the project
 
@@ -120,23 +124,18 @@ From the project root, build both Maven modules:
 mvn clean package
 ```
 
-Alternatively, execute the `clean` and `package` lifecycle phases for the root Maven project using IntelliJ IDEA.
+Alternatively, open the root `pom.xml` in IntelliJ IDEA and execute the `clean` and `package` Maven lifecycle phases.
 
-The executable service JAR will be generated at:
+The build generates the following JAR files:
 
 ```text
 fibonacci-service/target/fibonacci-service-1.0-SNAPSHOT.jar
-```
-
-The client JAR will be generated at:
-
-```text
 fibonacci-client/target/fibonacci-client-1.0-SNAPSHOT.jar
 ```
 
 ### 2. Start Consul and NGINX
 
-From the project root:
+From the project root, execute:
 
 ```bash
 docker compose -f load-balancer/compose.yaml up -d
@@ -150,9 +149,21 @@ docker compose -f load-balancer/compose.yaml ps
 
 Consul must be healthy and NGINX must be running before starting the Java replicas.
 
+The Consul web interface is available at:
+
+http://localhost:8500
+
 ### 3. Start the service replicas
 
-From the project root, execute the startup script using WSL Bash:
+The provided `start.sh` script is designed for the Windows and WSL environment used by this project.
+
+Open a WSL terminal, navigate to the project directory and configure `JAVA_HOME` to point to the Windows JDK installation. For example:
+
+```bash
+export JAVA_HOME="/mnt/c/Users/<WINDOWS_USER>/.jdks/openjdk-27"
+```
+
+Then execute:
 
 ```bash
 bash load-balancer/start.sh
@@ -165,25 +176,23 @@ The script starts four Java service instances:
 
 Each instance registers itself automatically with Consul.
 
-The Consul web interface is available at:
-
-http://localhost:8500
-
-The interface can be used to inspect the registered services and their health status.
-
 ### 4. Run the client
 
 In a separate PowerShell terminal, execute:
 
 ```powershell
-& "C:\Users\Usuario\.jdks\openjdk-27\bin\java.exe" -jar "fibonacci-client\target\fibonacci-client-1.0-SNAPSHOT.jar"
+& "$env:JAVA_HOME\bin\java.exe" -jar "fibonacci-client\target\fibonacci-client-1.0-SNAPSHOT.jar"
 ```
 
-The client continuously sends requests to both public routes and displays:
+The client continuously sends requests to both public routes.
+
+For each successful response, it displays:
 
 - The requested route.
 - The responding replica through `X-Node`.
 - The Fibonacci result.
+
+If NGINX refuses the connection, the client reports that it is unavailable and retries after a short delay.
 
 Example output:
 
@@ -196,7 +205,7 @@ Route: /api/v2/fibonacci/ | Node: fibonacci-v2-2 | Body: 55
 
 ### 1. Distribution between replicas
 
-Send multiple requests to each public route:
+Send multiple requests to the V1 public route:
 
 ```powershell
 1..10 | ForEach-Object {
@@ -238,21 +247,36 @@ Send multiple requests to V1 again:
 }
 ```
 
-All successful requests should be handled by the remaining healthy V1 replica.
+Successful requests should now be handled by the remaining healthy V1 replica.
 
 NGINX continues running throughout the process.
 
 ### 3. Recover the failed replica
 
-Restart the stopped instance:
+Restart the stopped instance using the service JAR:
 
 ```powershell
-& "C:\Users\Usuario\.jdks\openjdk-27\bin\java.exe" -jar "C:\Users\Usuario\IdeaProjects\kata5\fibonacci-service\target\fibonacci-service-1.0-SNAPSHOT.jar" "fibonacci-v1-1" "localhost" "8081" "http://localhost:8500" "fibonacci_service_v1"
+& "$env:JAVA_HOME\bin\java.exe" -jar "fibonacci-service\target\fibonacci-service-1.0-SNAPSHOT.jar" "fibonacci-v1-1" "localhost" "8081" "http://localhost:8500" "fibonacci_service_v1"
 ```
 
 Once the instance registers again and passes its health check, send more requests to V1.
 
 Both replicas should receive requests again without restarting or reloading NGINX.
+
+## Service Validation
+
+The Fibonacci service accepts the `n` query parameter.
+
+- Valid values are integers between 0 and 92.
+- Missing, invalid or out-of-range values return HTTP 400.
+- The `/health` endpoint returns HTTP 200 when the instance is available.
+
+Examples:
+
+```text
+/api/v1/fibonacci/?n=10
+/api/v2/fibonacci/?n=10
+```
 
 ## Stopping the Environment
 
@@ -266,26 +290,19 @@ Stop the Java service processes separately from their respective terminals.
 
 ## Repetitions
 
-The assignment requires three equivalent implementations of the exercise.
+The exercise is maintained in three separate Git branches:
 
-| Repetition | Status |
+| Repetition | Branch |
 |---|---|
-| First implementation | Completed on `master` |
-| Second implementation | Pending |
-| Third implementation | Pending |
+| First implementation | `master` |
+| Second implementation | `iteration2` |
+| Third implementation | `iteration3` |
 
-The remaining repetitions will be documented here once completed.
+Each branch has its own commit history, allowing the development of the exercise to be reviewed independently.
 
 ## Video Demonstration
 
-The video demonstrates the complete system, including service registration, request distribution, replica failure and recovery, and dynamic NGINX updates without restarting the load balancer.
+The video demonstrates the system architecture, service registration, request distribution, replica failure and recovery, and dynamic NGINX updates without restarting the load balancer.
 
-<div align="center">
+**[Watch the Kata 5 demonstration](https://youtu.be/5mOI4GnGuUk)**
 
-### Kata 5 — Demonstration Video
-
-**[WATCH THE VIDEO](https://youtu.be/5mOI4GnGuUk)**
-
-*Replace `VIDEO_LINK_HERE` with the URL of the uploaded demonstration video.*
-
-</div>
