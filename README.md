@@ -284,7 +284,7 @@ The video demonstrates the complete system, including service registration, requ
 
 ### Kata 5 — Demonstration Video
 
-**[WATCH THE VIDEO](VIDEO_LINK_HERE)**
+**[WATCH THE VIDEO](https://youtu.be/5mOI4GnGuUk)**
 
 *Replace `VIDEO_LINK_HERE` with the URL of the uploaded demonstration video.*
 
