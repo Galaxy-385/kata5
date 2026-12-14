@@ -5,6 +5,8 @@ services:
     command: agent -dev -client=0.0.0.0 -recursor=127.0.0.11
     ports:
       - "127.0.0.1:8500:8500"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     healthcheck:
       test: ["CMD", "consul", "operator", "raft", "list-peers"]
       interval: 5s
