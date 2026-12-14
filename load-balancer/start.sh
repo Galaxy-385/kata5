@@ -1,19 +1,26 @@
 #!/bin/bash
 
+set -e
+
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 JAR="$ROOT_DIR/fibonacci-service/target/fibonacci-service-1.0-SNAPSHOT.jar"
-
-JAVA_HOME="${JAVA_HOME:-/mnt/c/Users/Usuario/.jdks/openjdk-27}"
-JAVA="$JAVA_HOME/bin/java.exe"
-JAR_WINDOWS="$(wslpath -w "$JAR")"
 
 if [ ! -f "$JAR" ]; then
     echo "Fibonacci service JAR not found: $JAR" >&2
     exit 1
 fi
 
-if [ ! -f "$JAVA" ]; then
-    echo "Java executable not found: $JAVA" >&2
+if [ -n "$JAVA_HOME" ] && [ -x "$JAVA_HOME/bin/java" ]; then
+    JAVA="$JAVA_HOME/bin/java"
+    JAR_PATH="$JAR"
+elif command -v java >/dev/null 2>&1; then
+    JAVA="$(command -v java)"
+    JAR_PATH="$JAR"
+elif [ -n "$JAVA_HOME" ] && [ -x "$JAVA_HOME/bin/java.exe" ] && command -v wslpath >/dev/null 2>&1; then
+    JAVA="$JAVA_HOME/bin/java.exe"
+    JAR_PATH="$(wslpath -w "$JAR")"
+else
+    echo "Java was not found. Configure JAVA_HOME or add Java to PATH." >&2
     exit 1
 fi
 
@@ -22,7 +29,8 @@ start_service() {
     local port="$2"
     local service="$3"
 
-    "$JAVA" -jar "$JAR_WINDOWS" "$id" "localhost" "$port" "http://localhost:8500" "$service" &
+    "$JAVA" -jar "$JAR_PATH" "$id" "localhost" "$port" "http://localhost:8500" "$service" &
+
     echo "Started $id on port $port"
 }
 
