@@ -1,6 +1,7 @@
-package software.ulpgc.kata5;
+package software.ulpgc.kata5.client;
 
 import java.io.IOException;
+import java.net.ConnectException;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -10,17 +11,23 @@ import java.util.concurrent.ThreadLocalRandom;
 
 public class Main {
 
-    private static final String address = "http://localhost:8080";
+    private static final String ADDRESS = "http://localhost:8080";
 
     public static void main(String[] args) throws InterruptedException, IOException {
         try (HttpClient client = client()) {
             while (true) {
-                int terms = ThreadLocalRandom.current().nextInt(1, 48);
+                try {
+                    int terms = ThreadLocalRandom.current().nextInt(1, 48);
 
-                request(client, "/api/v1/fibonacci/", terms);
-                request(client, "/api/v2/fibonacci/", terms);
+                    request(client, "/api/v1/fibonacci/", terms);
+                    request(client, "/api/v2/fibonacci/", terms);
 
-                Thread.sleep(100);
+                    Thread.sleep(100);
+
+                } catch (ConnectException e) {
+                    System.out.println("NGINX no está disponible. Reintentando en 2 segundos...");
+                    Thread.sleep(2000);
+                }
             }
         }
     }
@@ -52,7 +59,7 @@ public class Main {
 
     private static HttpRequest request(String route, int terms) {
         return HttpRequest.newBuilder(
-                        URI.create(address).resolve(route + "?n=" + terms)
+                        URI.create(ADDRESS).resolve(route + "?n=" + terms)
                 )
                 .timeout(Duration.ofSeconds(5))
                 .GET()

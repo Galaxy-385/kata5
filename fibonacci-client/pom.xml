@@ -21,7 +21,7 @@
                 <configuration>
                     <archive>
                         <manifest>
-                            <mainClass>software.ulpgc.kata5.Main</mainClass>
+                            <mainClass>software.ulpgc.kata5.client.Main</mainClass>
                         </manifest>
                     </archive>
                 </configuration>
